@@ -49,7 +49,7 @@ const F=document.getElementById("filters");
 const render=()=>{
   F.innerHTML=Object.entries(PUB_CATS).map(([k,v])=>`<button data-k="${k}" class="${k===cur?"on":""}">${v}</button>`).join("");
   for(const ty of ["journal","conference","prep"]){
-    const list=PUBS.filter(p=>p.type===ty&&(cur==="all"||p.k===cur));
+    const list=PUBS.filter(p=>p.type===ty&&(cur==="all"||[].concat(p.k).includes(cur)));
     const el=document.getElementById("p-"+ty);
     el.innerHTML=list.length?list.map(pubHTML).join(""):'<p class="small">None in this category.</p>';
   }
