@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Vijay Kumar, Assistant Professor at Habib University. Data Science and AI Lab: methods and applications in environment and health.">
+<title>Diffusion models through SDEs and PDEs | Vijay Kumar</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav><div class="in">
+  <a class="brand" href="index.html">Vijay Kumar, Ph.D.</a>
+  <ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="index.html#lab">Lab</a></li>
+    <li><a href="publications.html">Publications</a></li>
+    <li><a href="talks.html">Talks</a></li>
+    <li><a href="notes.html">Notes</a></li>
+    <li><a href="teaching.html">Teaching</a></li>
+    <li><a href="mentoring.html">Mentoring</a></li>
+    <li><a href="service.html">Service</a></li>
+    <li><a href="index.html#contact">Contact</a></li>
+  </ul>
+</div></nav>
+
+<div class="page-head"><div class="wrap note">
+  <p class="small"><a href="notes.html">← Notes</a> · December 2026</p>
+  <h1>Diffusion models through SDEs and PDEs</h1>
+  <p class="small">A short tour of score-based diffusion models for readers who know probability and differential equations.</p>
+</div></div>
+<section style="padding-top:20px"><div class="wrap note">
+
+<p>Diffusion models are behind much of modern generative AI, but underneath the neural networks they are classical objects: stochastic differential equations, the Fokker–Planck equation, and the continuity equation. For anyone trained in differential equations, they are a good reason to revisit old tools. These notes outline the main ideas.</p>
+
+<h2>1. The score</h2>
+<p>For a density \(p(y)\), the <em>score</em> is the gradient of its log-density, \(\nabla_y \log p(y)\). It does not need the normalising constant, which is usually the hard part of a density. Diffusion models learn the score instead of the density, and use it to generate samples.</p>
+<p>The same holds for conditional distributions. If we want to sample \(y\) given some observed \(x\), Bayes' rule gives</p>
+\[ \nabla_y \log p(y \mid x) \;=\; \nabla_y \log p(x \mid y) \;+\; \nabla_y \log p(y), \]
+<p>since the normalising constant \(p(x)\) does not depend on \(y\). A conditional model can learn the left-hand side directly.</p>
+
+<h2>2. The forward process: adding noise</h2>
+<p>The variance-preserving SDE gradually turns data into standard Gaussian noise:</p>
+\[ dY_t = -\tfrac12 \beta(t)\, Y_t\, dt + \sqrt{\beta(t)}\, dW_t, \qquad t \in [0,1]. \]
+<p>Its transition is Gaussian in closed form. With \(\bar\alpha(t) = \exp\!\big(-\tfrac12\int_0^t \beta(s)\,ds\big)\) and \(\sigma_t^2 = 1-\bar\alpha(t)^2\),</p>
+\[ Y_t = \bar\alpha(t)\, Y_0 + \sigma_t\, \varepsilon, \qquad \varepsilon \sim \mathcal N(0,1). \]
+<p>The density \(p_t\) of \(Y_t\) evolves by the Fokker–Planck equation</p>
+\[ \partial_t p_t = \partial_y\!\big(\tfrac12\beta(t)\, y\, p_t\big) + \tfrac12 \beta(t)\, \partial_y^2 p_t , \]
+<p>so the particle picture (the SDE) and the density picture (the PDE) describe the same process. By \(t=1\), \(p_t\) is close to \(\mathcal N(0,1)\) whatever the data looked like.</p>
+
+<h2>3. Learning the score by regression on noise</h2>
+<p>Draw a data point \(y_0\), a time \(t\), and noise \(\varepsilon\), form \(y_t = \bar\alpha(t) y_0 + \sigma_t \varepsilon\), and train a network \(s_\theta(y_t, t)\) to minimise</p>
+\[ \mathcal L(\theta) = \mathbb E\Big[\, \big\| s_\theta(y_t,t) + \varepsilon/\sigma_t \big\|^2 \Big]. \]
+<p>This is denoising score matching (Vincent, 2011). The minimiser of a squared loss is a conditional expectation, and</p>
+\[ \mathbb E\big[-\varepsilon/\sigma_t \,\big|\, y_t, t\big] = \nabla_{y} \log p_t(y_t). \]
+<p>So ordinary least-squares regression on the injected noise learns the score at every noise level, without ever evaluating a density.</p>
+
+<h2>4. The reverse process: generating samples</h2>
+<p>Anderson's (1982) theorem says the forward SDE can be run backwards in time:</p>
+\[ dY_t = \Big[-\tfrac12\beta(t)\, Y_t - \beta(t)\, \nabla_y \log p_t(Y_t)\Big] dt + \sqrt{\beta(t)}\, d\bar W_t, \]
+<p>with time running from \(t=1\) to \(t=0\). Replacing the score by the trained network gives a sampler: start from Gaussian noise, take Euler–Maruyama steps backwards, and the end point is a draw from the data distribution. Repeating gives as many samples as needed, and their spread describes the uncertainty.</p>
+<p>Intuitively, the forward drift pulls everything toward zero. In reverse, the score term pushes \(y\) uphill on \(p_t\), toward likely values, while the noise keeps samples spread over the whole distribution instead of collapsing to its mode.</p>
+
+<h2>5. The probability-flow ODE</h2>
+<p>There is also a deterministic sampler with the same marginals:</p>
+\[ \frac{dy}{dt} = -\tfrac12\beta(t)\, y - \tfrac12 \beta(t)\, \nabla_y \log p_t(y). \]
+<p>An ODE \(\dot y = v(y,t)\) moves densities by the continuity equation \(\partial_t p = -\partial_y(v\,p)\). With this choice of \(v\), the right-hand side equals the Fokker–Planck right-hand side above, so the ODE retraces the same \(p_t\). This is where generative modeling meets numerical analysis: fast samplers are high-order ODE solvers, and flow matching learns the velocity field \(v\) directly.</p>
+
+<h2>6. A closed-form example</h2>
+<p>If the data are Gaussian, \(Y_0 \sim \mathcal N(\mu, v)\), then \(p_t = \mathcal N\big(\bar\alpha\mu,\ \bar\alpha^2 v + \sigma_t^2\big)\) and</p>
+\[ \nabla_y \log p_t(y) = -\frac{y - \bar\alpha(t)\mu}{\bar\alpha(t)^2 v + \sigma_t^2}. \]
+<p>The score is linear in \(y\). For skewed, multimodal or heavy-tailed data the score becomes nonlinear, and that is what a neural network is for. A useful exercise: for a two-component Gaussian mixture, show that the score is a weighted average of the component scores, with weights given by the posterior probability of each component.</p>
+
+<h2>Why this matters for applied mathematics</h2>
+<p>Diffusion models make old questions new again: how errors in the learned score affect the samples, how to choose step sizes near \(t=0\), and how well these models capture tails and rare events. These questions matter for scientific data, including environmental data, where uncertainty is often as important as the prediction.</p>
+
+<h2>Further reading</h2>
+<ul class="refs">
+  <li>Anderson, B. D. O. (1982). Reverse-time diffusion equation models. <i>Stochastic Processes and their Applications</i>, 12(3), 313–326.</li>
+  <li>Vincent, P. (2011). A connection between score matching and denoising autoencoders. <i>Neural Computation</i>, 23(7), 1661–1674.</li>
+  <li>Ho, J., Jain, A., and Abbeel, P. (2020). Denoising diffusion probabilistic models. <i>NeurIPS</i>.</li>
+  <li>Song, Y., Sohl-Dickstein, J., Kingma, D. P., Kumar, A., Ermon, S., and Poole, B. (2021). Score-based generative modeling through stochastic differential equations. <i>ICLR</i>.</li>
+</ul>
+</div></section>
+
+
+<footer>© 2026 Vijay Kumar · Habib University, Karachi</footer>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>
+</body>
+</html>
