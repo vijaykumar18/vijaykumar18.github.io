@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Vijay Kumar, Assistant Professor at Habib University. Data Science and AI Lab: methods and applications in environment and health.">
+<title>Publications | Vijay Kumar</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav><div class="in">
+  <a class="brand" href="index.html">Vijay Kumar</a>
+  <ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="index.html#lab">Lab</a></li>
+    <li><a href="publications.html" class="cur">Publications</a></li>
+    <li><a href="talks.html">Talks</a></li>
+    <li><a href="teaching.html">Teaching</a></li>
+    <li><a href="mentoring.html">Mentoring</a></li>
+    <li><a href="service.html">Service</a></li>
+    <li><a href="index.html#contact">Contact</a></li>
+  </ul>
+</div></nav>
+
+<div class="page-head"><div class="wrap"><h1>Publications</h1></div></div>
+<section style="padding-top:20px"><div class="wrap">
+  <p class="legend">† equal first author · * corresponding author · + mentored student · <a href="https://scholar.google.com/citations?hl=en&amp;user=Z-ifN1YAAAAJ">Google Scholar</a></p>
+  <div class="filters" id="filters"></div>
+  <h2>Journal Articles</h2>
+  <div id="p-journal"></div>
+  <h2 style="margin-top:1.5em">Conference Proceedings</h2>
+  <div id="p-conference"></div>
+  <h2 style="margin-top:1.5em">In Preparation</h2>
+  <div id="p-prep"></div>
+</div></section>
+
+<footer>© 2026 Vijay Kumar · Habib University, Karachi</footer>
+<script src="pubs.js"></script>
+<script>
+{
+let cur="all";
+const F=document.getElementById("filters");
+const render=()=>{
+  F.innerHTML=Object.entries(PUB_CATS).map(([k,v])=>`<button data-k="${k}" class="${k===cur?"on":""}">${v}</button>`).join("");
+  for(const ty of ["journal","conference","prep"]){
+    const list=PUBS.filter(p=>p.type===ty&&(cur==="all"||p.k===cur));
+    const el=document.getElementById("p-"+ty);
+    el.innerHTML=list.length?list.map(pubHTML).join(""):'<p class="small">None in this category.</p>';
+  }
+};
+F.addEventListener("click",e=>{const b=e.target.closest("button");if(b){cur=b.dataset.k;render();}});
+render();
+}
+</script>
+</body>
+</html>
