@@ -19,8 +19,7 @@ const PUBS = [
  {y:2024,type:"conference",k:["sensing","ml"],t:"Machine learning calibration of low-cost sensor PM2.5 data",a:"I. Yaqoob+, V. Kumar, S. Chaudhry",v:"IEEE International Symposium on Systems Engineering (ISSE)",doi:"10.1109/ISSE63315.2024.10741149"},
  {type:"prep",k:"ml",t:"Generative calibration of low-cost air quality sensor data",a:"V. Kumar, et al.",v:"In preparation"},
  {type:"prep",k:"ml",t:"Bayesian Nonparametric Ensemble (BNE): A machine learning algorithm for US-wide predictions of high spatiotemporal 1 × 1 km daily PM2.5 concentrations",a:"V. Kumar, J. Benavides, C. Carrillo-Gallegos, L. G. Chillrud, J. Paisley, B. Coull, A. Fiore, M.-A. Kioumourtzoglou",v:"In preparation"},
- {type:"prep",k:"health",t:"A simulation study analyzing the impact of differential exposure measurement error of air pollution on preterm birth",a:"V. Kumar, X. Wu, M.-A. Kioumourtzoglou",v:"In preparation",code:"https://github.com/vijaykumar18/Simulations_exposure_measurement_error"},
- {type:"prep",k:"ml",t:"Human mobility impacts on urban NO2 in pre- and post-COVID-19 lockdown using machine learning",a:"V. Kumar*, S. Habibi+, A. Kumar+, T. Sathiyakumar, S. Sur, S. Mondal*",v:"Submitted to Climate Informatics 2026"}
+ {type:"prep",k:"health",t:"A simulation study analyzing the impact of differential exposure measurement error of air pollution on preterm birth",a:"V. Kumar, X. Wu, M.-A. Kioumourtzoglou",v:"In preparation",code:"https://github.com/vijaykumar18/Simulations_exposure_measurement_error"}
 ];
 const PUB_CATS={all:"All",sensing:"Air quality sensing",exposure:"Exposure modeling",health:"Health & epidemiology",ml:"Machine learning",math:"Applied mathematics"};
 function pubEsc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
