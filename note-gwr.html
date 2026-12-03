@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Vijay Kumar, Assistant Professor at Habib University. Data Science and AI Lab: methods and applications in environment and health.">
+<title>Collinearity and geographically weighted regression | Vijay Kumar</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav><div class="in">
+  <a class="brand" href="index.html">Vijay Kumar, Ph.D.</a>
+  <ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="index.html#lab">Lab</a></li>
+    <li><a href="publications.html">Publications</a></li>
+    <li><a href="talks.html">Talks</a></li>
+    <li><a href="notes.html">Notes</a></li>
+    <li><a href="teaching.html">Teaching</a></li>
+    <li><a href="mentoring.html">Mentoring</a></li>
+    <li><a href="service.html">Service</a></li>
+    <li><a href="index.html#contact">Contact</a></li>
+  </ul>
+</div></nav>
+
+<div class="page-head"><div class="wrap note">
+  <p class="small"><a href="notes.html">← Notes</a> · December 2026</p>
+  <h1>Collinearity and geographically weighted regression: some theory</h1>
+  <p class="small">Variance inflation, what removing a correlated predictor does to the others, log-scale interpretation, and the bias–variance tradeoff of geographically weighted regression, with proofs.</p>
+</div></div>
+<section style="padding-top:20px"><div class="wrap note">
+
+<p>Public health data at the level of states or counties raise two recurring problems. Risk factors such as age, obesity, hypertension and cardiovascular disease are strongly correlated, so their separate effects are hard to estimate. And the effect of a risk factor may differ from place to place. A common workflow removes collinear predictors by their variance inflation factor (VIF), then fits a geographically weighted regression (GWR) to let coefficients vary in space. These notes collect the mathematics behind both steps.</p>
+
+<h2>1. Variance inflation</h2>
+<p>Consider \(y = X\beta + \varepsilon\) with an intercept, \(n\) observations and \(p\) predictors, \(\mathbb E\varepsilon = 0\), \(\operatorname{Var}\varepsilon = \sigma^2 I\). Let \(R_j^2\) be the \(R^2\) from regressing predictor \(x_j\) on the other predictors, and \(S_{jj} = \sum_i (x_{ij}-\bar x_j)^2\).</p>
+
+<div class="thm"><b>Proposition 1.</b> The least-squares estimator satisfies
+\[ \operatorname{Var}(\hat\beta_j \mid X) = \frac{\sigma^2}{S_{jj}\,(1-R_j^2)} = \frac{\sigma^2}{S_{jj}}\cdot\mathrm{VIF}_j, \qquad \mathrm{VIF}_j = \frac{1}{1-R_j^2}. \]</div>
+<p class="pf"><i>Proof.</i> By the Frisch–Waugh–Lovell theorem, \(\hat\beta_j = \tilde x_j^\top y / \tilde x_j^\top\tilde x_j\), where \(\tilde x_j\) is the residual from regressing \(x_j\) on the intercept and the other predictors. Hence \(\operatorname{Var}(\hat\beta_j\mid X) = \sigma^2/\|\tilde x_j\|^2\). By definition of \(R_j^2\), \(\|\tilde x_j\|^2 = (1-R_j^2)\,S_{jj}\). \(\square\)</p>
+
+<p>So \(\mathrm{VIF}_j\) is exactly the factor by which collinearity inflates the variance of \(\hat\beta_j\), compared with a predictor uncorrelated with the others. The common threshold \(\mathrm{VIF}=10\) means \(R_j^2 = 0.9\): about 90% of \(x_j\) is explained by the other predictors.</p>
+
+<div class="thm"><b>Proposition 2.</b> Let \(C\) be the \(p\times p\) correlation matrix of the predictors. Then \(\mathrm{VIF}_j = (C^{-1})_{jj}\).</div>
+<p class="pf"><i>Proof.</i> Standardise the predictors, so \(C = Z^\top Z/(n-1)\). Partition \(C\) with \(x_j\) first: \(C = \begin{pmatrix}1 & c^\top\\ c & C_{-j}\end{pmatrix}\). By the block inverse formula, \((C^{-1})_{jj} = 1/(1 - c^\top C_{-j}^{-1}c)\). For standardised variables, \(c^\top C_{-j}^{-1}c\) is the \(R^2\) of regressing \(x_j\) on the others, that is, \(R_j^2\). \(\square\)</p>
+
+<h2>2. What removing a predictor does</h2>
+<p>Removing the predictor with the largest VIF reduces variance, but it changes what the remaining coefficients mean.</p>
+
+<div class="thm"><b>Proposition 3 (omitted variables).</b> Split \(X = [X_1\ X_2]\) and \(\beta = (\beta_1,\beta_2)\), and fit the short model with \(X_1\) only. Then
+\[ \mathbb E\big[\hat\beta_1^{\text{short}} \mid X\big] = \beta_1 + \Gamma\,\beta_2, \qquad \Gamma = (X_1^\top X_1)^{-1}X_1^\top X_2 . \]</div>
+<p class="pf"><i>Proof.</i> \(\hat\beta_1^{\text{short}} = (X_1^\top X_1)^{-1}X_1^\top y\). Substitute \(y = X_1\beta_1 + X_2\beta_2 + \varepsilon\) and take expectations. \(\square\)</p>
+
+<p>The columns of \(\Gamma\) are the coefficients from regressing each removed predictor on the retained ones. When obesity is retained and hypertension removed, the obesity coefficient estimates its own effect <em>plus</em> the part of the hypertension effect that runs through their correlation. The retained predictor becomes a proxy for its correlated group, and its coefficient should be read that way.</p>
+
+<p><b>Remark (which variable survives).</b> When two predictors are nearly duplicates, both have large VIFs of similar size, and small changes in the data decide which one is removed. In a simulation with correlated age, obesity and hypertension (true effect on obesity only), VIF removal dropped obesity and kept hypertension, whose coefficient then carried the obesity effect. The conclusion "the retained variable matters" is robust; "the removed variable does not" is not.</p>
+
+<h2>3. Working on the log scale</h2>
+<p>Rates are often skewed, so the response is modelled as \(\log y = x^\top\beta + \varepsilon\).</p>
+
+<div class="thm"><b>Proposition 4.</b> In the log-linear model, increasing \(x_j\) by one unit, with the others fixed, multiplies the conditional median of \(y\) by \(e^{\beta_j}\). If \(\varepsilon\sim\mathcal N(0,\sigma^2)\) independently of \(x\), the conditional mean is
+\[ \mathbb E[y\mid x] = \exp\!\big(x^\top\beta + \tfrac12\sigma^2\big). \]</div>
+<p class="pf"><i>Proof.</i> The median of \(\varepsilon\) is 0 and \(\exp\) is increasing, so the median of \(y\) is \(\exp(x^\top\beta)\), and the ratio of medians at \(x_j+1\) and \(x_j\) is \(e^{\beta_j}\). For the mean, \(\mathbb E[e^\varepsilon] = e^{\sigma^2/2}\) is the moment generating function of \(\mathcal N(0,\sigma^2)\) at 1. \(\square\)</p>
+
+<p>So \(100(e^{\beta_j}-1)\%\) is the percentage change per unit of \(x_j\), and simply exponentiating fitted values underestimates the mean by the factor \(e^{\sigma^2/2}\) (the retransformation bias).</p>
+
+<h2>4. Geographically weighted regression</h2>
+<div class="thm"><b>Definition.</b> Let unit \(i\) have location \(u_i\), a kernel \(K\ge0\) and bandwidth \(h>0\). At a location \(u\), set \(w_i(u) = K\big(d(u,u_i)/h\big)\) and \(W(u) = \operatorname{diag}(w_i(u))\). The GWR estimate is the weighted least-squares fit
+\[ \hat\beta(u) = \arg\min_\beta \sum_i w_i(u)\,(y_i - x_i^\top\beta)^2 = \big(X^\top W(u) X\big)^{-1} X^\top W(u)\, y . \]</div>
+
+<div class="thm"><b>Proposition 5 (the global limit).</b> If \(K\) is continuous at 0 with \(K(0)>0\), then as \(h\to\infty\), \(\hat\beta(u)\) converges to the ordinary least-squares estimate \((X^\top X)^{-1}X^\top y\) at every \(u\).</div>
+<p class="pf"><i>Proof.</i> As \(h\to\infty\), each \(w_i(u)\to K(0)\), so \(W(u)\to K(0)\,I\). The constant \(K(0)\) cancels in \((X^\top WX)^{-1}X^\top Wy\), and the map is continuous wherever \(X^\top X\) is invertible. \(\square\)</p>
+
+<div class="thm"><b>Proposition 6 (the price of flexibility).</b> If the true coefficients do not vary in space (\(y = X\beta+\varepsilon\) with constant \(\beta\)), then \(\hat\beta(u)\) is unbiased for every \(u\) and \(h\), and
+\[ \operatorname{Var}\big(\hat\beta(u)\mid X\big) \;\succeq\; \sigma^2 (X^\top X)^{-1}, \]
+in the sense of positive semidefinite matrices.</div>
+<p class="pf"><i>Proof.</i> \(\hat\beta(u) = \beta + (X^\top WX)^{-1}X^\top W\varepsilon\), so it is unbiased. It is a linear unbiased estimator of \(\beta\), and by the Gauss–Markov theorem ordinary least squares has the smallest variance among those, in the positive semidefinite order. \(\square\)</p>
+
+<p>So when nothing varies in space, GWR can only add variance. Its benefit appears when coefficients do vary: then a global fit is biased, and local fits trade that bias for variance. The bandwidth controls the trade.</p>
+
+<div class="thm"><b>Proposition 7 (effective sample size).</b> For weights \(w_1,\dots,w_n\ge0\), not all zero, let
+\[ n_{\text{eff}} = \frac{\big(\sum_i w_i\big)^2}{\sum_i w_i^2}. \]
+Then \(1\le n_{\text{eff}}\le n\), with \(n_{\text{eff}}=n\) if and only if all weights are equal. If the \(y_i\) are independent with variance \(\sigma^2\), the weighted mean \(\sum_i w_iy_i/\sum_i w_i\) has variance \(\sigma^2/n_{\text{eff}}\).</div>
+<p class="pf"><i>Proof.</i> By Cauchy–Schwarz, \((\sum_i w_i\cdot1)^2\le n\sum_i w_i^2\), with equality exactly when the weights are proportional to \((1,\dots,1)\). The lower bound holds because \((\sum_i w_i)^2 \ge \sum_i w_i^2\) for non-negative weights. The variance is \(\sigma^2\sum_i w_i^2/(\sum_i w_i)^2\). \(\square\)</p>
+
+<p>With 30 to 50 states, this matters. A simulation with 48 locations and a coefficient that changes smoothly in space gives:</p>
+<div class="scroll"><table class="tbl">
+<tr><th>Bandwidth</th><th>Median \(n_{\text{eff}}\)</th><th>Error in local coefficient (RMSE)</th></tr>
+<tr><td>Narrow</td><td class="n">9.5</td><td class="n">0.091</td></tr>
+<tr><td>Medium</td><td class="n">24.8</td><td class="n">0.101</td></tr>
+<tr><td>Very wide (≈ OLS)</td><td class="n">48.0</td><td class="n">0.246</td></tr>
+</table></div>
+<p>A very wide bandwidth misses the spatial variation entirely (Proposition 5). A narrow one tracks it, but each local fit rests on about ten effective states, so individual local coefficients are noisy. In practice the bandwidth is chosen by cross-validation or a corrected AIC, and local estimates are best read as smooth patterns, not state-by-state values.</p>
+
+<h2>5. Implementation</h2>
+<p>A Python version of VIF removal and a fixed-bandwidth Gaussian-kernel GWR, tested on synthetic data (it reproduces the table above, and \((C^{-1})_{jj}\) matches \(1/(1-R_j^2)\) as in Proposition 2):</p>
+<pre><code>import numpy as np
+
+def vif(X):
+    """VIF_j = (C^{-1})_jj, C = predictor correlation matrix (Proposition 2)."""
+    return np.diag(np.linalg.inv(np.corrcoef(X, rowvar=False)))
+
+def drop_by_vif(X, names, thresh=10.0):
+    names = list(names)
+    while X.shape[1] > 1:
+        v = vif(X)
+        if v.max() < thresh:
+            break
+        j = int(np.argmax(v))
+        X = np.delete(X, j, axis=1); names.pop(j)
+    return X, names
+
+def gwr(coords, X, y, h):
+    """Local weighted least squares, Gaussian kernel, fixed bandwidth h.
+    Returns local coefficients (intercept first) and effective sample sizes."""
+    n = len(y); X1 = np.column_stack([np.ones(n), X]); B, neff = [], []
+    for i in range(n):
+        d = np.linalg.norm(coords - coords[i], axis=1)
+        w = np.exp(-0.5 * (d / h) ** 2)
+        XtW = X1.T * w
+        B.append(np.linalg.solve(XtW @ X1, XtW @ y))
+        neff.append(w.sum() ** 2 / (w ** 2).sum())
+    return np.array(B), np.array(neff)</code></pre>
+<p>In R, <code>car::vif()</code> computes VIFs, and the <code>spgwr</code> and <code>GWmodel</code> packages fit GWR with bandwidth selection.</p>
+
+<h2>6. An application</h2>
+<p>We used this workflow to study how COVID-19 risk factors differed across ethnic groups in the United States during the first wave of the pandemic, using state-level data. After removing collinear predictors, poverty remained an independent predictor of mortality for Non-Hispanic White, Non-Hispanic Black and Hispanic populations. For the White and Black populations, obesity absorbed the effects of age, hypertension and cardiovascular disease, as Proposition 3 describes, and age was the strongest predictor of mortality among Hispanics. GWR showed that the coefficients varied from state to state. Details are in <a href="https://doi.org/10.3389/fpubh.2021.743003">Kumar et al. (2021)</a>.</p>
+
+<h2>Exercises</h2>
+<ol class="ex">
+<li>For two predictors with correlation \(\rho\), show that \(\mathrm{VIF}_1 = \mathrm{VIF}_2 = 1/(1-\rho^2)\). Which correlation corresponds to the threshold \(\mathrm{VIF}=10\)?
+<details><summary>Show answer</summary>
+<p>With one other predictor, \(R_1^2 = \rho^2\), so \(\mathrm{VIF}_1 = 1/(1-\rho^2)\), and the same for \(x_2\). Equivalently, \(C^{-1} = \frac{1}{1-\rho^2}\begin{pmatrix}1&-\rho\\-\rho&1\end{pmatrix}\). Setting \(1/(1-\rho^2) = 10\) gives \(\rho^2 = 0.9\), so \(|\rho|\approx0.949\). The threshold only removes predictors that are very strongly correlated; moderate correlations still inflate variances, just less.</p>
+</details></li>
+<li>Suppose \(y = \beta_1x_1 + \beta_2x_2 + \varepsilon\), where \(x_1, x_2\) have standard deviations \(s_1, s_2\) and correlation \(\rho\). If \(x_2\) is removed, what does \(\hat\beta_1\) estimate? When is the bias zero?
+<details><summary>Show answer</summary>
+<p>By Proposition 3 with one retained and one removed predictor, \(\Gamma = \operatorname{Cov}(x_1,x_2)/\operatorname{Var}(x_1) = \rho s_2/s_1\), so \(\hat\beta_1\) estimates \(\beta_1 + \beta_2\rho\, s_2/s_1\). The bias is zero only if \(\beta_2 = 0\) or \(\rho = 0\). If both effects are positive and the predictors are positively correlated, the retained coefficient overstates its own effect.</p>
+</details></li>
+<li>Compute \(n_{\text{eff}}\) for the weights \((1, \tfrac12, \tfrac12, \tfrac14)\). Then show that a Gaussian kernel with bandwidth \(h\) much smaller than the distance between units gives \(n_{\text{eff}}\approx1\) at each unit. What happens to GWR then?
+<details><summary>Show answer</summary>
+<p>\(n_{\text{eff}} = (2.25)^2/(1 + 0.25 + 0.25 + 0.0625) = 5.0625/1.5625 = 3.24\). If \(h\) is much smaller than the distances, \(w_i(u_i) = K(0)\) while all other weights are nearly 0, so \(n_{\text{eff}}\to1\). Then \(X^\top W(u_i)X\) is nearly rank one, and with more than one coefficient the local fit is close to singular: GWR tries to fit \(p\) coefficients from about one observation. This is why bandwidths are chosen by cross-validation, which rules out such fits.</p>
+</details></li>
+</ol>
+
+<h2>References</h2>
+<ul class="refs">
+  <li>Fotheringham, A. S., Brunsdon, C., and Charlton, M. (2002). <i>Geographically Weighted Regression: The Analysis of Spatially Varying Relationships</i>. Wiley.</li>
+  <li>Brunsdon, C., Fotheringham, A. S., and Charlton, M. E. (1996). Geographically weighted regression: a method for exploring spatial nonstationarity. <i>Geographical Analysis</i>, 28(4), 281–298.</li>
+  <li>Kish, L. (1965). <i>Survey Sampling</i>. Wiley.</li>
+  <li>Duan, N. (1983). Smearing estimate: a nonparametric retransformation method. <i>Journal of the American Statistical Association</i>, 78(383), 605–610.</li>
+  <li>Kumar, V., Athavale, P., Clark, J., Mondal, S., and Sur, S. (2021). Differential impact of COVID-19 risk factors on ethnicities in the United States. <i>Frontiers in Public Health</i>, 9, 743003.</li>
+</ul>
+</div></section>
+
+
+<footer>© 2026 Vijay Kumar · Habib University, Karachi</footer>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>
+</body>
+</html>
