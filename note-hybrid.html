@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Vijay Kumar, Assistant Professor at Habib University. Data Science and AI Lab: methods and applications in environment and health.">
+<title>Hybrid machine learning calibration: some theory | Vijay Kumar</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav><div class="in">
+  <a class="brand" href="index.html">Vijay Kumar, Ph.D.</a>
+  <ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="index.html#lab">Lab</a></li>
+    <li><a href="publications.html">Publications</a></li>
+    <li><a href="talks.html">Talks</a></li>
+    <li><a href="notes.html">Notes</a></li>
+    <li><a href="teaching.html">Teaching</a></li>
+    <li><a href="mentoring.html">Mentoring</a></li>
+    <li><a href="service.html">Service</a></li>
+    <li><a href="index.html#contact">Contact</a></li>
+  </ul>
+</div></nav>
+
+<div class="page-head"><div class="wrap note">
+  <p class="small"><a href="notes.html">← Notes</a> · December 2026</p>
+  <h1>Hybrid machine learning calibration: some theory</h1>
+  <p class="small">Why combining models helps, how to weight them, why random forests average well, when a calibration transfers to another city, and how to keep two pollutants consistent, with proofs.</p>
+</div></div>
+<section style="padding-top:20px"><div class="wrap note">
+
+<p>Machine learning calibration of low-cost sensors often combines several models, for example a neural network and a random forest, and is expected to work across cities, sensor types and pollutants. Behind these choices sit a few clean mathematical facts: combining models trades accuracy against diversity, random forests reduce variance by averaging correlated trees, transfer to a new city depends on what changes between cities, and joint predictions should respect physical constraints. These notes state and prove them.</p>
+
+<h2>1. Why combining models helps</h2>
+<p>Let \(f_1,\dots,f_K\) be predictions of a target \(y\), and \(\bar f = \sum_k \alpha_k f_k\) a convex combination (\(\alpha_k\ge0\), \(\sum_k\alpha_k = 1\)).</p>
+
+<div class="thm"><b>Proposition 1 (ambiguity decomposition).</b> For every input,
+\[ (\bar f - y)^2 \;=\; \sum_k \alpha_k (f_k - y)^2 \;-\; \sum_k \alpha_k (f_k - \bar f)^2 . \]
+In particular, the combination is never worse than the weighted average of its members' squared errors, and the gain equals their weighted spread around the combination.</div>
+<p class="pf"><i>Proof.</i> Write \(f_k - y = (f_k - \bar f) + (\bar f - y)\), square, and take the \(\alpha\)-weighted sum. The cross term is \(2(\bar f - y)\sum_k\alpha_k(f_k-\bar f) = 0\), since \(\sum_k\alpha_k f_k = \bar f\) and \(\sum_k \alpha_k = 1\). \(\square\)</p>
+
+<p>So a hybrid gains from <em>diversity</em>: models that make different errors, such as a smooth neural network and a piecewise-constant random forest, have a larger second term.</p>
+
+<div class="thm"><b>Proposition 2 (optimal weight for two models).</b> Let the errors \(e_1 = f_1 - y\), \(e_2 = f_2 - y\) have mean zero, variances \(\sigma_1^2,\sigma_2^2\) and covariance \(c\), with \(\sigma_1^2+\sigma_2^2-2c>0\). The weight \(\alpha\) minimising \(\mathbb E(\alpha f_1 + (1-\alpha) f_2 - y)^2\) is
+\[ \alpha^\star = \frac{\sigma_2^2 - c}{\sigma_1^2+\sigma_2^2-2c}, \qquad \text{with error}\qquad \frac{\sigma_1^2\sigma_2^2 - c^2}{\sigma_1^2+\sigma_2^2-2c} \;\le\; \min(\sigma_1^2,\sigma_2^2). \]</div>
+<p class="pf"><i>Proof.</i> The error is \(g(\alpha) = \mathbb E(\alpha e_1 + (1-\alpha)e_2)^2 = \alpha^2\sigma_1^2 + (1-\alpha)^2\sigma_2^2 + 2\alpha(1-\alpha)c\), a convex quadratic. Setting \(g'(\alpha)=0\) gives \(\alpha^\star\), and substituting gives the minimum. Since \(\alpha = 1\) and \(\alpha = 0\) are allowed, the minimum is at most \(\min(\sigma_1^2,\sigma_2^2)\). \(\square\)</p>
+
+<p>The weight should be estimated on held-out data, not on the training data, where flexible models look better than they are. If \(\alpha^\star\) falls outside \([0,1]\), the errors are so strongly correlated that one model should simply be dropped. When the two models are equally accurate and their errors uncorrelated, \(\alpha^\star = 1/2\) and the error halves (Bates and Granger, 1969).</p>
+
+<h2>2. Why random forests average well</h2>
+
+<div class="thm"><b>Proposition 3 (averaging correlated trees).</b> Let \(T_1,\dots,T_B\) be identically distributed predictions with variance \(\sigma^2\) and pairwise correlation \(\rho \ge 0\). Then
+\[ \operatorname{Var}\Big(\frac1B\sum_{b=1}^B T_b\Big) = \rho\,\sigma^2 + \frac{1-\rho}{B}\,\sigma^2 . \]</div>
+<p class="pf"><i>Proof.</i> The variance of the sum is \(B\sigma^2 + B(B-1)\rho\sigma^2\). Divide by \(B^2\). \(\square\)</p>
+
+<p>Adding trees removes the second term but not the first. Random forests reduce \(\rho\) by growing each tree on a bootstrap sample and considering a random subset of features at each split (Breiman, 2001). This is why they need little tuning: more trees never hurt, and decorrelation does the rest. The same formula explains why averaging forecasts from very similar models gains little.</p>
+
+<h2>3. When does a calibration transfer to another city?</h2>
+<p>Let a calibration model be trained in a source city, where inputs \(x\) (raw sensor reading, humidity, temperature) have density \(p_S(x)\), and used in a target city with density \(p_T(x)\). Write \(R_T(f) = \mathbb E_T\,\ell(f(x),y)\) for its risk in the target city.</p>
+
+<div class="thm"><b>Proposition 4 (covariate shift).</b> Suppose the conditional distribution of \(y\) given \(x\) is the same in both cities, and \(p_S(x)>0\) wherever \(p_T(x)>0\). Then for any model \(f\),
+\[ R_T(f) = \mathbb E_S\big[\,w(x)\,\ell(f(x),y)\,\big], \qquad w(x) = \frac{p_T(x)}{p_S(x)} . \]</div>
+<p class="pf"><i>Proof.</i> \(R_T(f) = \int\!\!\int \ell(f(x),y)\,p(y\mid x)\,p_T(x)\,dy\,dx\). Multiply and divide by \(p_S(x)\): the integrand becomes \(w(x)\,\ell(f(x),y)\,p(y\mid x)\,p_S(x)\), which is the source expectation of \(w\ell\). \(\square\)</p>
+
+<p>So if cities differ only in their <em>conditions</em> (one is more humid, another more polluted), a model can be made to target the new city by reweighting source data, provided the source city covers the target's conditions. Two warnings follow from the proof:</p>
+<ul>
+<li>If the target city has conditions never seen in the source (\(p_S = 0\) where \(p_T > 0\)), no reweighting helps: those regions have no data. Flexible models such as random forests also extrapolate poorly there, since they predict constants outside the training range.</li>
+<li>If the <em>relationship</em> between reading and truth changes, because the aerosol composition differs, for example dust in one city and combustion particles in another, then \(p(y\mid x)\) differs and the proposition does not apply. Only co-location data in the new city can detect and correct that.</li>
+</ul>
+<p>Heavily uneven weights also mean few effective observations: the effective sample size \((\sum_i w_i)^2/\sum_i w_i^2\) from the <a href="note-gwr.html">GWR note</a> measures exactly this.</p>
+
+<h2>4. Calibrating two pollutants consistently</h2>
+<p>Physically, \(\mathrm{PM}_{2.5} \le \mathrm{PM}_{10}\), because PM<sub>10</sub> includes all particles up to 10 µm. Calibrating the two separately can violate this. The fix is a projection, and it can only help.</p>
+
+<div class="thm"><b>Proposition 5 (projection onto the constraint).</b> Let \(C = \{(a,b) : a\le b\}\) and let \(z = (\hat a,\hat b)\) be any pair of predictions. The Euclidean projection of \(z\) onto \(C\) is
+\[ P(z) = \begin{cases} (\hat a,\hat b) & \text{if } \hat a\le\hat b,\\ \big(\tfrac{\hat a+\hat b}{2},\, \tfrac{\hat a+\hat b}{2}\big) & \text{if } \hat a>\hat b,\end{cases} \]
+and for every true pair \(t\in C\), \(\ \|P(z)-t\| \le \|z - t\|\).</div>
+<p class="pf"><i>Proof.</i> If \(\hat a > \hat b\), the closest point of \(C\) lies on the line \(a = b\), and minimising \((\hat a - m)^2 + (\hat b - m)^2\) over \(m\) gives \(m = (\hat a+\hat b)/2\). For the inequality, \(C\) is closed and convex, so the projection satisfies \(\langle z - P(z),\, t - P(z)\rangle \le 0\) for all \(t\in C\). Then \(\|z-t\|^2 = \|z-P(z)\|^2 + \|P(z)-t\|^2 - 2\langle z-P(z), t-P(z)\rangle \ge \|P(z)-t\|^2\). \(\square\)</p>
+
+<p>So enforcing \(\mathrm{PM}_{2.5}\le\mathrm{PM}_{10}\) after separate calibrations never increases the joint squared error, and it removes predictions that would be impossible to explain to users of the data.</p>
+
+<h2>5. Implementation</h2>
+<p>A tested Python sketch: fit a random forest and a neural network, choose the hybrid weight on validation data by Proposition 2, and enforce the PM ordering by Proposition 5. On synthetic sensor data, the hybrid beat both models and the ambiguity identity of Proposition 1 held to machine precision.</p>
+<pre><code>import numpy as np
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.neural_network import MLPRegressor
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+def fit_hybrid(Xtr, ytr, Xva, yva):
+    rf = RandomForestRegressor(n_estimators=300, min_samples_leaf=5, random_state=0).fit(Xtr, ytr)
+    nn = make_pipeline(StandardScaler(),
+                       MLPRegressor(hidden_layer_sizes=(32, 32), max_iter=2000, random_state=0)).fit(Xtr, ytr)
+    e1, e2 = rf.predict(Xva) - yva, nn.predict(Xva) - yva
+    s1, s2, c = e1.var(), e2.var(), np.cov(e1, e2)[0, 1]
+    a = np.clip((s2 - c) / (s1 + s2 - 2 * c), 0, 1)      # Proposition 2
+    return lambda X: a * rf.predict(X) + (1 - a) * nn.predict(X)
+
+def enforce_order(pm25, pm10):
+    """Project onto {pm25 <= pm10} (Proposition 5)."""
+    m = (pm25 + pm10) / 2
+    bad = pm25 > pm10
+    return np.where(bad, m, pm25), np.where(bad, m, pm10)</code></pre>
+
+<h2>6. An application</h2>
+<p>With my Ph.D. student Irfan Yaqoob and colleagues, we developed a hybrid of a neural network and a random forest that calibrates two sensor types and two pollutants, PM<sub>2.5</sub> and PM<sub>10</sub>, across three European cities. Details are in <a href="https://doi.org/10.1109/ACCESS.2026.3656120">Yaqoob et al. (2026)</a>. It builds on our earlier work on machine learning calibration of PM<sub>2.5</sub> data (<a href="https://doi.org/10.1109/ISSE63315.2024.10741149">Yaqoob et al., 2024</a>), calibration during wildfire smoke events (<a href="https://doi.org/10.1109/ICMI65310.2025.11141277">Yaqoob et al., 2025</a>), and how the distance to and number of co-located sensors affect correction models (<a href="https://doi.org/10.1007/s41060-025-00852-6">Kumar et al., 2025</a>). The same questions, how to combine models and when a calibration transfers, guide our sensor network in Karachi.</p>
+
+<h2>Exercises</h2>
+<ol class="ex">
+<li>Two calibration models have error variances 4 and 9, with uncorrelated errors. Find the optimal weight and the resulting error variance. Repeat with error correlation 0.5.
+<details><summary>Show answer</summary>
+<p>With \(c=0\): \(\alpha^\star = 9/13\approx0.69\) on the better model, and error \(36/13 \approx 2.77\), better than 4. With correlation 0.5, \(c = 0.5\cdot2\cdot3 = 3\): \(\alpha^\star = (9-3)/(4+9-6) = 6/7\approx0.86\), and error \((36-9)/7 = 27/7\approx3.86\). The gain over the better model shrinks from 31% to 4%: correlated errors leave little to gain from combining.</p>
+</details></li>
+<li>A forest of trees each with variance 1 and correlation 0.4. What is the variance of the forest with 10, 100 and infinitely many trees? How would you lower it further?
+<details><summary>Show answer</summary>
+<p>By Proposition 3: \(0.4 + 0.6/10 = 0.46\), \(0.4 + 0.6/100 = 0.406\), and \(0.4\) in the limit. More trees cannot go below \(\rho\sigma^2 = 0.4\). To lower it, decorrelate the trees, for example by using fewer candidate features per split or smaller bootstrap samples, which usually raises each tree's own variance a little but lowers \(\rho\) more.</p>
+</details></li>
+<li>Source-city humidity is uniform on \([20, 80]\%\) and target-city humidity is uniform on \([50, 95]\%\). What does Proposition 4 say about transferring a calibration, and what would you do?
+<details><summary>Show answer</summary>
+<p>On \([50,80]\), the weight is \(w = (1/45)/(1/60) = 4/3\), and below 50% it is 0: source data in dry conditions is irrelevant to the target. Above 80%, \(p_S = 0\) while \(p_T>0\), so the condition of Proposition 4 fails: one third of the target's humidity range has no source data. That is exactly where low-cost optical sensors are least reliable, because particles absorb water. Co-locating at least one sensor with a reference monitor in the target city, during humid periods, is the remedy.</p>
+</details></li>
+</ol>
+
+<h2>References</h2>
+<ul class="refs">
+  <li>Krogh, A., and Vedelsby, J. (1995). Neural network ensembles, cross validation, and active learning. <i>Advances in Neural Information Processing Systems 7</i>.</li>
+  <li>Bates, J. M., and Granger, C. W. J. (1969). The combination of forecasts. <i>Operational Research Quarterly</i>, 20(4), 451–468.</li>
+  <li>Breiman, L. (2001). Random forests. <i>Machine Learning</i>, 45, 5–32.</li>
+  <li>Shimodaira, H. (2000). Improving predictive inference under covariate shift by weighting the log-likelihood function. <i>Journal of Statistical Planning and Inference</i>, 90(2), 227–244.</li>
+  <li>Yaqoob, I., <span class="me">Kumar, V.</span>, and Chaudhry, S. A. (2024). Machine learning calibration of low-cost sensor PM<sub>2.5</sub> data. <i>IEEE International Symposium on Systems Engineering (ISSE)</i>.</li>
+  <li>Yaqoob, I., <span class="me">Kumar, V.</span>, and Chaudhry, S. A. (2025). Machine learning calibration to air sensor data during wildfire smoke events. <i>4th International Conference on Computing and Machine Intelligence (ICMI)</i>.</li>
+  <li><span class="me">Kumar, V.</span>, Senarathna, D., Gurajala, S., Dhaniyala, S., Sur, S., and Mondal, S. (2025). Effect of distance and number of PM<sub>2.5</sub> low-cost sensors on correction models. <i>International Journal of Data Science and Analytics</i>.</li>
+  <li>Yaqoob, I., Nepal, S., <span class="me">Kumar, V.</span>, and Chaudhry, S. A. (2026). Multi-city bi-pollutant calibration of low-cost PM sensors using machine learning. <i>IEEE Access</i>, 14, 28188–28202.</li>
+</ul>
+</div></section>
+
+
+<footer>© 2026 Vijay Kumar · Habib University, Karachi</footer>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>
+</body>
+</html>
