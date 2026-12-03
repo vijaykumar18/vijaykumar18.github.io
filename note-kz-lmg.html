@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Vijay Kumar, Assistant Professor at Habib University. Data Science and AI Lab: methods and applications in environment and health.">
+<title>The KZ filter and LMG: some theory | Vijay Kumar</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav><div class="in">
+  <a class="brand" href="index.html">Vijay Kumar, Ph.D.</a>
+  <ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="index.html#lab">Lab</a></li>
+    <li><a href="publications.html">Publications</a></li>
+    <li><a href="talks.html">Talks</a></li>
+    <li><a href="notes.html">Notes</a></li>
+    <li><a href="teaching.html">Teaching</a></li>
+    <li><a href="mentoring.html">Mentoring</a></li>
+    <li><a href="service.html">Service</a></li>
+    <li><a href="index.html#contact">Contact</a></li>
+  </ul>
+</div></nav>
+
+<div class="page-head"><div class="wrap note">
+  <p class="small"><a href="notes.html">← Notes</a> · December 2026</p>
+  <h1>The KZ filter and LMG: some theory</h1>
+  <p class="small">Frequency response, moments, cutoffs and noise reduction for the Kolmogorov–Zurbenko filter, and the Shapley structure of the LMG decomposition of R², with proofs.</p>
+</div></div>
+<section style="padding-top:20px"><div class="wrap note">
+
+<p>Environmental time series mix processes on very different time scales, and the meteorological variables that drive them are strongly correlated. A common workflow handles both problems: separate time scales with the Kolmogorov–Zurbenko (KZ) filter, then share the explained variance among correlated predictors with the LMG method. Papers usually state these tools without proof. These notes collect the main mathematical facts behind them.</p>
+
+<h2>1. The KZ filter</h2>
+
+<div class="thm"><b>Definition 1.</b> For an odd window \(m = 2q+1\), the centred moving average of a sequence \(x\) is \((A_m x)_t = \frac1m\sum_{j=-q}^{q} x_{t+j}\). The KZ filter with window \(m\) and \(k\) iterations is \(\mathrm{KZ}_{m,k} = A_m^{\,k}\).</div>
+
+<p>Write \(H(\omega)\) for the frequency response of a linear filter: if \(x_t = e^{2\pi i \omega t}\), the output is \(H(\omega)\,e^{2\pi i\omega t}\), with \(\omega\) in cycles per time step.</p>
+
+<div class="thm"><b>Lemma 1 (moving average).</b> \(A_m\) has frequency response
+\[ H_m(\omega) = \frac{\sin(\pi m\omega)}{m\sin(\pi\omega)}, \qquad H_m(0)=1, \]
+which is real, satisfies \(|H_m(\omega)|\le 1\), and vanishes at \(\omega = j/m\) for \(j = 1,\dots,q\).</div>
+<p class="pf"><i>Proof.</i> Applying \(A_m\) to \(e^{2\pi i\omega t}\) gives the factor \(\frac1m\sum_{j=-q}^{q} e^{2\pi i\omega j}\). This geometric sum equals \(\frac{e^{\pi i m\omega}-e^{-\pi i m\omega}}{m\,(e^{\pi i\omega}-e^{-\pi i\omega})} = \frac{\sin(\pi m\omega)}{m\sin(\pi\omega)}\), and it is real because the weights are symmetric. The bound follows from the triangle inequality, since the weights are non-negative and sum to 1. The zeros are the zeros of \(\sin(\pi m\omega)\) with \(\sin(\pi\omega)\ne0\). \(\square\)</p>
+
+<div class="thm"><b>Proposition 1 (structure of KZ).</b> \(\mathrm{KZ}_{m,k}\) is a linear, time-invariant filter \((\mathrm{KZ}_{m,k}x)_t = \sum_j w_j\, x_{t+j}\) with
+<ol>
+<li>frequency response \(H_m(\omega)^k\);</li>
+<li>weights that are non-negative, symmetric (\(w_j = w_{-j}\)), sum to 1, and are supported on \(k(m-1)+1\) points;</li>
+<li>\(w_j = \Pr(U_1+\dots+U_k = j)\), where \(U_1,\dots,U_k\) are independent and uniform on \(\{-q,\dots,q\}\).</li>
+</ol></div>
+<p class="pf"><i>Proof.</i> Composing linear time-invariant filters multiplies their frequency responses, which gives (1). The weights of \(A_m\) are the uniform probabilities \(1/m\) on \(\{-q,\dots,q\}\). Composing filters convolves their weights, and the \(k\)-fold convolution of a probability mass function is the distribution of a sum of \(k\) independent copies. This is (3), and (2) follows from it: the support of the sum is \(\{-kq,\dots,kq\}\), which has \(2kq+1 = k(m-1)+1\) points. \(\square\)</p>
+
+<p>The probabilistic description in (3) does most of the work below.</p>
+
+<div class="thm"><b>Proposition 2 (moments and bias).</b> Let \(s^2 = \sum_j j^2 w_j\). Then
+\[ s^2 = \frac{k\,(m^2-1)}{12}. \]
+The filter reproduces linear trends exactly, \(\mathrm{KZ}_{m,k}(a+bt) = a+bt\), and for a smooth signal \(f\)
+\[ (\mathrm{KZ}_{m,k} f)(t) = f(t) + \tfrac12 s^2 f''(t) + R(t), \qquad |R(t)| \le \tfrac{\mu_4}{24}\,\sup|f^{(4)}|, \]
+where \(\mu_4 = \sum_j j^4 w_j\).</div>
+<p class="pf"><i>Proof.</i> A uniform variable on \(\{-q,\dots,q\}\) has mean 0 and variance \(\frac{q(q+1)}{3} = \frac{m^2-1}{12}\). Variances of independent variables add, so \(s^2 = k(m^2-1)/12\). For the expansion, Taylor's theorem gives \(f(t+j) = f(t) + jf'(t) + \frac{j^2}{2}f''(t) + \frac{j^3}{6}f'''(t) + \frac{j^4}{24}f^{(4)}(\xi_j)\). Multiplying by \(w_j\) and summing, the odd moments vanish by symmetry, \(\sum_j w_j = 1\), and \(\sum_j j^2 w_j = s^2\). Linear trends have \(f''=0\) and \(f^{(4)}=0\). \(\square\)</p>
+
+<p>So the KZ filter smooths with bias \(\tfrac12 s^2 f''\), like a kernel smoother with bandwidth \(s\). Since \(s \approx m\sqrt{k/12}\), this explains the familiar rule of thumb that the "effective width" of the filter is proportional to \(m\sqrt k\).</p>
+
+<div class="thm"><b>Proposition 3 (cutoff frequency).</b> As \(\omega\to0\),
+\[ H_m(\omega) = 1 - \frac{\pi^2 (m^2-1)}{6}\,\omega^2 + O(\omega^4), \qquad\text{so}\qquad H_m(\omega)^k \approx \exp\!\Big(-\frac{k\pi^2(m^2-1)}{6}\,\omega^2\Big). \]
+The frequency where the amplitude response falls to \(1/2\) is therefore approximately
+\[ \omega_{1/2} \approx \frac{1}{\pi}\sqrt{\frac{6\ln 2}{k\,(m^2-1)}} . \]</div>
+<p class="pf"><i>Proof.</i> Use \(\sin u = u\,(1 - u^2/6 + O(u^4))\) in the numerator with \(u=\pi m\omega\) and in the denominator with \(u = \pi\omega\). The factors \(\pi m\omega\) cancel, leaving \(\frac{1-\pi^2m^2\omega^2/6}{1-\pi^2\omega^2/6} + O(\omega^4) = 1-\frac{\pi^2(m^2-1)}{6}\omega^2 + O(\omega^4)\). Then \(\log H_m^k = k\log H_m = -\frac{k\pi^2(m^2-1)}{6}\omega^2 + O(k\omega^4)\). Setting the Gaussian approximation equal to \(1/2\) and solving gives \(\omega_{1/2}\). \(\square\)</p>
+
+<p>The approximation is accurate for the filters used in practice (computed numerically):</p>
+<div class="scroll"><table class="tbl">
+<tr><th>Filter</th><th>\(s\) (days)</th><th>Half-amplitude period, exact</th><th>Approximation</th></tr>
+<tr><td>KZ(3,3)</td><td class="n">1.41</td><td class="n">7.8 days</td><td class="n">7.5 days</td></tr>
+<tr><td>KZ(15,5)</td><td class="n">9.66</td><td class="n">52.3 days</td><td class="n">51.6 days</td></tr>
+</table></div>
+<p>Note that the half-amplitude period of KZ(15,5) is about 52 days, noticeably longer than the value \(15\sqrt5\approx33\) days often quoted. The two numbers measure different things: \(m\sqrt k\) is a width in the time domain, while \(1/\omega_{1/2}\) is where the filter passes half the amplitude.</p>
+
+<div class="thm"><b>Proposition 4 (noise reduction).</b> If \(\varepsilon_t\) is white noise with variance \(\sigma^2\), then
+\[ \operatorname{Var}\big((\mathrm{KZ}_{m,k}\varepsilon)_t\big) = \sigma^2 \sum_j w_j^2 = \sigma^2\int_{-1/2}^{1/2} H_m(\omega)^{2k}\,d\omega . \]
+As \(k\to\infty\), \(\sum_j w_j^2 \sim \dfrac{1}{2\sqrt{\pi}\,s}\).</div>
+<p class="pf"><i>Proof.</i> The output is \(\sum_j w_j\varepsilon_{t+j}\) with uncorrelated terms, so its variance is \(\sigma^2\sum_j w_j^2\). The integral form is Parseval's identity for the sequence \(w\), whose Fourier transform is \(H_m^k\). For the asymptotic, the local central limit theorem gives \(w_j \approx \phi(j/s)/s\), where \(\phi\) is the standard normal density. Then \(\sum_j w_j^2 \approx \int \phi(u)^2\,du\,/\,s = 1/(2\sqrt\pi\,s)\). \(\square\)</p>
+
+<p>For KZ(15,5) the exact value is \(\sum_j w_j^2 = 0.0288\), against the approximation \(0.0292\). So the baseline filter cuts white-noise variance by a factor of about 35.</p>
+
+<h2>2. Decomposing a series into time scales</h2>
+
+<p>For daily data, a standard decomposition (Rao and Zurbenko, 1994) applies two KZ filters to the log series \(x_t\):</p>
+\[ W = x - \mathrm{KZ}_{3,3}\,x, \qquad M = \mathrm{KZ}_{3,3}\,x - \mathrm{KZ}_{15,5}\,x, \qquad B = \mathrm{KZ}_{15,5}\,x . \]
+
+<div class="thm"><b>Proposition 5.</b> \(x = W + M + B\) exactly. The three components are linear filters of \(x\) with frequency responses
+\[ 1 - H_3^3, \qquad H_3^3 - H_{15}^5, \qquad H_{15}^5, \]
+which sum to 1 at every frequency.</div>
+<p class="pf"><i>Proof.</i> The sum telescopes, and frequency responses are linear in the filter. \(\square\)</p>
+
+<p><b>Remark (variance shares).</b> The components are not orthogonal in general, because the three frequency responses overlap. Hence
+\[ \operatorname{Var}(x) = \operatorname{Var}(W)+\operatorname{Var}(M)+\operatorname{Var}(B) + 2\big[\operatorname{Cov}(W,M)+\operatorname{Cov}(W,B)+\operatorname{Cov}(M,B)\big], \]
+and the shares \(\operatorname{Var}(\cdot)/\operatorname{Var}(x)\) need not add up to 1. They are good for comparing time scales, but they are not a partition of the variance.</p>
+
+<h2>3. LMG as a Shapley value</h2>
+
+<p>Let \(y\) be a response and \(x_1,\dots,x_p\) predictors. For \(S \subseteq \{1,\dots,p\}\), let \(R^2(S)\) be the coefficient of determination of the least-squares fit of \(y\) on \(\{x_i : i\in S\}\) with an intercept, and \(R^2(\varnothing) = 0\).</p>
+
+<div class="thm"><b>Definition 2 (LMG).</b> For an ordering \(r\) of \(\{1,\dots,p\}\), let \(S_j(r)\) be the predictors that come before \(j\). The LMG share of predictor \(j\) is
+\[ \mathrm{LMG}_j = \frac1{p!}\sum_{r}\Big[R^2\big(S_j(r)\cup\{j\}\big)-R^2\big(S_j(r)\big)\Big]. \]</div>
+
+<div class="thm"><b>Theorem 1.</b>
+<ol>
+<li><i>(Subset form.)</i> \(\displaystyle \mathrm{LMG}_j = \sum_{S \subseteq \{1..p\}\setminus\{j\}} \frac{|S|!\,(p-|S|-1)!}{p!}\Big[R^2(S\cup\{j\}) - R^2(S)\Big]\), which is the Shapley value of the game \(v(S) = R^2(S)\).</li>
+<li><i>(Efficiency.)</i> \(\sum_{j=1}^p \mathrm{LMG}_j = R^2(\{1,\dots,p\})\).</li>
+<li><i>(Non-negativity.)</i> \(\mathrm{LMG}_j \ge 0\).</li>
+<li><i>(Symmetry.)</i> If swapping \(x_i\) and \(x_j\) leaves every \(R^2(S)\) unchanged, then \(\mathrm{LMG}_i = \mathrm{LMG}_j\).</li>
+<li><i>(Null predictor.)</i> If \(R^2(S\cup\{j\}) = R^2(S)\) for every \(S\), then \(\mathrm{LMG}_j = 0\).</li>
+</ol></div>
+<p class="pf"><i>Proof.</i> (1) Fix \(S\) not containing \(j\). An ordering has \(S_j(r) = S\) exactly when it lists the elements of \(S\) in some order, then \(j\), then the rest in some order. There are \(|S|!\,(p-|S|-1)!\) such orderings, and grouping the sum in Definition 2 by \(S\) gives the subset form. (2) Within one ordering, adding the increments of all \(p\) predictors telescopes to \(R^2(\{1..p\}) - R^2(\varnothing) = R^2(\{1..p\})\). Averaging over orderings keeps this value. (3) Least squares on a larger set of columns minimises the residual sum of squares over a larger space, so \(R^2(S\cup\{j\})\ge R^2(S)\). Every increment is non-negative, and so is their average. (4) and (5) follow directly from the subset form. \(\square\)</p>
+
+<div class="thm"><b>Proposition 6 (uncorrelated predictors).</b> If the predictors are mutually uncorrelated, then \(\mathrm{LMG}_j = r_j^2\), the squared correlation between \(x_j\) and \(y\).</div>
+<p class="pf"><i>Proof.</i> After centring, uncorrelated predictors are orthogonal vectors, so the projection of \(y\) onto their span is the sum of the projections onto each one. Hence \(R^2(S) = \sum_{i\in S} r_i^2\). Every increment of \(j\) equals \(r_j^2\), whatever the ordering. \(\square\)</p>
+
+<p>So LMG only does something non-trivial when predictors are correlated, which is exactly the case of temperature, humidity and wind. Two predictors already show how it splits shared variance.</p>
+
+<div class="thm"><b>Proposition 7 (two predictors).</b> Let \(r_1, r_2\) be the correlations of \(x_1, x_2\) with \(y\), and \(\rho\) the correlation between \(x_1\) and \(x_2\), with \(|\rho|<1\). Then
+\[ R^2(\{1,2\}) = \frac{r_1^2 + r_2^2 - 2\rho\, r_1 r_2}{1-\rho^2}, \qquad \mathrm{LMG}_1 = \tfrac12\Big[r_1^2 + R^2(\{1,2\}) - r_2^2\Big]. \]</div>
+<p class="pf"><i>Proof.</i> For standardised variables, \(R^2 = \mathbf r^\top C^{-1}\mathbf r\), where \(\mathbf r = (r_1,r_2)^\top\) and \(C = \begin{pmatrix}1&\rho\\\rho&1\end{pmatrix}\). Inverting \(C\) gives the first formula. There are two orderings: in \((1,2)\) the increment of \(x_1\) is \(r_1^2\), and in \((2,1)\) it is \(R^2(\{1,2\}) - r_2^2\). Average them. \(\square\)</p>
+
+<p>Each predictor gets its own \(r_j^2\) half the time and its increment over the other predictor half the time. The shared part of the explained variance is split evenly, which is the sense in which LMG is "fair".</p>
+
+<h2>4. Implementation</h2>
+<p>The subset form gives a direct algorithm with \(2^{p-1}\) regressions per predictor, which is cheap for a handful of weather variables. A tested Python version (the shares add up to the full \(R^2\), as Theorem 1 requires):</p>
+<pre><code>import numpy as np, pandas as pd
+from itertools import combinations
+from math import factorial
+
+def kz(x, m, k):
+    """KZ filter: k passes of a centred moving average of width m."""
+    y = pd.Series(x, dtype=float)
+    for _ in range(k):
+        y = y.rolling(m, center=True, min_periods=1).mean()
+    return y.to_numpy()
+
+def r2(X, y):
+    X1 = np.column_stack([np.ones(len(y)), X])
+    beta, *_ = np.linalg.lstsq(X1, y, rcond=None)
+    return 1 - (y - X1 @ beta).var() / y.var()
+
+def lmg(X, y):
+    """Shapley shares of R^2 (Theorem 1, subset form)."""
+    p = X.shape[1]
+    out = np.zeros(p)
+    for j in range(p):
+        others = [i for i in range(p) if i != j]
+        for s in range(p):
+            for S in combinations(others, s):
+                w = factorial(s) * factorial(p - s - 1) / factorial(p)
+                out[j] += w * (r2(X[:, list(S) + [j]], y) - r2(X[:, list(S)], y))
+    return out</code></pre>
+<p>In R, the <code>kza</code> package provides <code>kz()</code>, and <code>relaimpo::calc.relimp(fit, type = "lmg")</code> computes LMG shares.</p>
+
+<h2>5. An application</h2>
+<p>We used this approach to compare PurpleAir low-cost sensors with regulatory EPA monitors in Cook County, Illinois. The low-cost sensors were more sensitive to weather than the reference monitors: wind speed explained the most in the short-term component, and relative humidity in the baseline. Details are in <a href="https://doi.org/10.3389/fams.2024.1368147">Kumar et al. (2024)</a>.</p>
+
+<h2>Exercises</h2>
+<ol class="ex">
+<li>Show that \(\mathrm{KZ}_{m,k}(t^3) = t^3 + 3s^2 t\). What does this say about the filter near a peak of a smooth signal?
+<details><summary>Show answer</summary>
+<p>\(\sum_j w_j (t+j)^3 = t^3 + 3t^2\sum_j jw_j + 3t\sum_j j^2 w_j + \sum_j j^3 w_j = t^3 + 3s^2t\), since the odd moments vanish by symmetry. This agrees with Proposition 2 (here \(f'' = 6t\) and \(f^{(4)}=0\), so the expansion is exact). In general the bias is \(\tfrac12 s^2 f''\). At a peak \(f''<0\), so the filter <em>lowers</em> peaks (and raises troughs) by about \(\tfrac12 s^2|f''|\): short, sharp pollution episodes are flattened in the baseline.</p>
+</details></li>
+<li>Using Proposition 1(3) and the central limit theorem, explain why \(\mathrm{KZ}_{m,k}\) behaves like a Gaussian kernel smoother with bandwidth \(s\) when \(k\) is large.
+<details><summary>Show answer</summary>
+<p>The weights are the distribution of a sum of \(k\) independent uniform variables with total variance \(s^2\). By the local central limit theorem, \(w_j \approx \phi(j/s)/s\), so \((\mathrm{KZ}_{m,k}f)(t) \approx \sum_j \frac1s\phi(j/s)\,f(t+j)\), a Gaussian kernel smoother with bandwidth \(s\). The frequency side agrees: since \(\frac{k\pi^2(m^2-1)}{6} = 2\pi^2 s^2\), Proposition 3 says \(H_m^k(\omega)\approx e^{-2\pi^2 s^2\omega^2}\), which is exactly the Fourier transform of a Gaussian with standard deviation \(s\).</p>
+</details></li>
+<li>For three mutually correlated predictors, write \(\mathrm{LMG}_1\) as a weighted sum of four increments and give the weights.
+<details><summary>Show answer</summary>
+<p>From the subset form with \(p=3\), the weight for \(|S| = 0, 1, 2\) is \(\frac{|S|!\,(2-|S|)!}{6} = \frac13, \frac16, \frac13\):
+\[ \mathrm{LMG}_1 = \tfrac13 R^2(1) + \tfrac16\big[R^2(1,2)-R^2(2)\big] + \tfrac16\big[R^2(1,3)-R^2(3)\big] + \tfrac13\big[R^2(1,2,3)-R^2(2,3)\big]. \]
+The weights add up to 1. Entering first or last each happens in 2 of the 6 orderings; entering second after a specific predictor happens in 1.</p>
+</details></li>
+<li>Give an example with \(\rho \neq 0\) where \(x_2\) is uncorrelated with \(y\) (\(r_2 = 0\)) but \(\mathrm{LMG}_2 > 0\). Interpret it.
+<details><summary>Show answer</summary>
+<p>With \(r_2 = 0\), Proposition 7 gives \(R^2(\{1,2\}) = r_1^2/(1-\rho^2)\) and \(\mathrm{LMG}_2 = \tfrac12\big[R^2(\{1,2\}) - r_1^2\big] = \tfrac12\,\frac{r_1^2\rho^2}{1-\rho^2} > 0\). A concrete case: \(y = z\), \(x_1 = z + u\), \(x_2 = u\), with \(z, u\) independent. Then \(x_2\) is uncorrelated with \(y\), yet \(y = x_1 - x_2\) exactly, so \(R^2 = 1\). This is a <em>suppressor variable</em>: \(x_2\) explains nothing about \(y\) directly, but it removes the noise in \(x_1\). LMG gives it credit for that.</p>
+</details></li>
+</ol>
+
+<h2>References</h2>
+<ul class="refs">
+  <li>Zurbenko, I. G. (1986). <i>The Spectral Analysis of Time Series</i>. North-Holland.</li>
+  <li>Rao, S. T., and Zurbenko, I. G. (1994). Detecting and tracking changes in ozone air quality. <i>Journal of the Air &amp; Waste Management Association</i>, 44(9), 1089–1092.</li>
+  <li>Lindeman, R. H., Merenda, P. F., and Gold, R. Z. (1980). <i>Introduction to Bivariate and Multivariate Analysis</i>. Scott, Foresman.</li>
+  <li>Shapley, L. S. (1953). A value for n-person games. In <i>Contributions to the Theory of Games II</i>, Princeton University Press.</li>
+  <li>Grömping, U. (2006). Relative importance for linear regression in R: the package relaimpo. <i>Journal of Statistical Software</i>, 17(1).</li>
+  <li>Kumar, V., Sur, S., Senarathna, D., Gurajala, S., Dhaniyala, S., and Mondal, S. (2024). Quantifying impact of correlated predictors on low-cost sensor PM<sub>2.5</sub> data using KZ filter. <i>Frontiers in Applied Mathematics and Statistics</i>, 10, 1368147.</li>
+</ul>
+</div></section>
+
+
+<footer>© 2026 Vijay Kumar · Habib University, Karachi</footer>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>
+</body>
+</html>
